@@ -1201,6 +1201,64 @@ img {
   background: linear-gradient(135deg, rgba(230, 169, 59, 0.08), var(--bg-card) 45%);
 }
 
+.event-card.past {
+  opacity: 0.72;
+}
+
+.event-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.home-next-event {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+
+.event-poster-thumb-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.event-poster-thumb-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.event-poster-thumb {
+  display: block;
+  width: 80px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+}
+
+.event-side .event-poster-thumb {
+  width: 64px;
+}
+
+@media (min-width: 640px) {
+  .event-poster-thumb {
+    width: 96px;
+  }
+
+  .event-side .event-poster-thumb {
+    width: 84px;
+  }
+}
+
 .event-date-box {
   width: 64px;
   height: 70px;

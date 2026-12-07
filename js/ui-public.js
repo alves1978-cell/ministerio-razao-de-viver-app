@@ -39,6 +39,52 @@ export function parseEventDate(isoDate) {
   };
 }
 
+function getTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function isIsoDate(val) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(val || '').trim());
+}
+
+function isPastEvent(evt) {
+  const d = String(evt?.date || '').trim();
+  return isIsoDate(d) && d < getTodayIso();
+}
+
+function sortEventsForDisplay(events) {
+  const today = getTodayIso();
+  const upcoming = [];
+  const recurring = [];
+  const past = [];
+  (events || []).forEach((evt) => {
+    const d = String(evt?.date || '').trim();
+    if (isIsoDate(d)) {
+      if (d >= today) upcoming.push(evt);
+      else past.push(evt);
+    } else {
+      recurring.push(evt);
+    }
+  });
+  upcoming.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  past.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return [...upcoming, ...recurring, ...past];
+}
+
+function openEventPosterModal(evt, ctx) {
+  if (!evt || !evt.poster) return;
+  const dt = parseEventDate(evt.date);
+  ctx.openModal({
+    title: evt.title,
+    subtitle: `📅 ${dt.full} às ${evt.time} • 📍 ${evt.location}`,
+    html: `<div style="text-align:center;"><img src="${esc(evt.poster)}" alt="Cartaz ${esc(evt.title)}" style="max-width:100%;max-height:74vh;border-radius:14px;border:1px solid var(--border-strong);" /></div>`,
+  });
+}
+
 function mapsUrl(address, location) {
   const q = encodeURIComponent(address || location || 'Paróquia Nossa Senhora de Guadalupe, Rio de Janeiro');
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
@@ -89,7 +135,8 @@ function renderPlatformsStrip(settings) {
 // ============================================================================
 export function renderHome(container, ctx) {
   const { settings, albums, events, polls } = store.state;
-  const nextEvent = events[0];
+  const orderedEvents = sortEventsForDisplay(events);
+  const nextEvent = orderedEvents[0];
   const activePoll = polls.find((p) => p.active) || polls[0];
 
   container.innerHTML = `
@@ -186,19 +233,29 @@ export function renderHome(container, ctx) {
         ${nextEvent ? (() => {
           const dt = parseEventDate(nextEvent.date);
           return `
-            <div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;">
-              <div class="event-date-box">
-                <span class="event-day">${esc(dt.day)}</span>
-                <span class="event-month">${esc(dt.month)}</span>
-              </div>
-              <div>
-                <span class="badge">${esc(nextEvent.category)}</span>
+            <div class="home-next-event">
+              ${nextEvent.poster ? `
+                <button class="event-poster-thumb-btn" data-home-poster="${esc(nextEvent.id)}" aria-label="Ampliar cartaz ${esc(nextEvent.title)}">
+                  <img src="${esc(nextEvent.poster)}" alt="Cartaz ${esc(nextEvent.title)}" class="event-poster-thumb" />
+                </button>
+              ` : `
+                <div class="event-date-box">
+                  <span class="event-day">${esc(dt.day)}</span>
+                  <span class="event-month">${esc(dt.month)}</span>
+                </div>
+              `}
+              <div style="min-width:0;flex:1;">
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <span class="badge">${esc(nextEvent.category)}</span>
+                  <span class="badge badge-muted">📅 ${esc(dt.full)}</span>
+                </div>
                 <h3 style="margin:6px 0 4px;font-size:1.05rem;">${esc(nextEvent.title)}</h3>
                 <p style="margin:0 0 10px;font-size:0.84rem;color:var(--text-muted);">
                   ⏰ ${esc(nextEvent.time)} • 📍 ${esc(nextEvent.location)}
                 </p>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button class="btn btn-outline btn-sm" data-nav="agenda">Ver agenda completa</button>
+                  ${nextEvent.poster ? `<button class="btn btn-gold btn-sm" data-home-poster="${esc(nextEvent.id)}">🖼 Ver Cartaz</button>` : ''}
+                  <button class="btn btn-outline btn-sm" data-nav="agenda">Ver agenda</button>
                   <a class="btn btn-dark btn-sm" href="${mapsUrl(nextEvent.address, nextEvent.location)}" target="_blank" rel="noopener">Como chegar</a>
                 </div>
               </div>
@@ -235,6 +292,13 @@ export function renderHome(container, ctx) {
     btn.addEventListener('click', () => {
       uiState.selectedAlbumId = btn.dataset.openAlbum;
       ctx.navigate('music');
+    });
+  });
+
+  container.querySelectorAll('[data-home-poster]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const evt = events.find((e) => e.id === btn.dataset.homePoster);
+      openEventPosterModal(evt, ctx);
     });
   });
 }
@@ -503,9 +567,10 @@ function openTrackSheetModal(track, ctx) {
 export function renderAgenda(container, ctx) {
   const { events } = store.state;
   const categories = ['Todos', 'Missa', 'Adoração', 'Show', 'Retiro', 'Grupo de Oração'];
+  const ordered = sortEventsForDisplay(events);
   const filtered = uiState.agendaCategory === 'Todos'
-    ? events
-    : events.filter((e) => e.category === uiState.agendaCategory);
+    ? ordered
+    : ordered.filter((e) => e.category === uiState.agendaCategory);
 
   container.innerHTML = `
     <span class="section-kicker">Programação</span>
@@ -526,16 +591,24 @@ export function renderAgenda(container, ctx) {
     <div class="event-list">
       ${filtered.length ? filtered.map((evt) => {
         const dt = parseEventDate(evt.date);
+        const past = isPastEvent(evt);
         return `
-          <article class="event-card ${evt.featured ? 'featured' : ''}">
-            <div class="event-date-box">
-              <span class="event-day">${esc(dt.day)}</span>
-              <span class="event-month">${esc(dt.month)}</span>
+          <article class="event-card ${evt.featured && !past ? 'featured' : ''} ${past ? 'past' : ''}">
+            <div class="event-side">
+              <div class="event-date-box">
+                <span class="event-day">${esc(dt.day)}</span>
+                <span class="event-month">${esc(dt.month)}</span>
+              </div>
+              ${evt.poster ? `
+                <button class="event-poster-thumb-btn" data-poster-event="${esc(evt.id)}" aria-label="Ampliar cartaz ${esc(evt.title)}">
+                  <img src="${esc(evt.poster)}" alt="Cartaz ${esc(evt.title)}" class="event-poster-thumb" />
+                </button>
+              ` : ''}
             </div>
             <div class="event-body">
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <span class="badge">${esc(evt.category)}</span>
-                ${evt.featured ? '<span class="badge badge-success">★ Destaque</span>' : ''}
+                ${past ? '<span class="badge badge-muted">✓ Realizado</span>' : (evt.featured ? '<span class="badge badge-success">★ Destaque</span>' : '')}
               </div>
               <h3>${esc(evt.title)}</h3>
               <div class="event-meta">
@@ -579,13 +652,7 @@ export function renderAgenda(container, ctx) {
   container.querySelectorAll('[data-poster-event]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const evt = events.find((e) => e.id === btn.dataset.posterEvent);
-      if (!evt || !evt.poster) return;
-      const dt = parseEventDate(evt.date);
-      ctx.openModal({
-        title: evt.title,
-        subtitle: `📅 ${dt.full} às ${evt.time} • 📍 ${evt.location}`,
-        html: `<div style="text-align:center;"><img src="${esc(evt.poster)}" alt="Cartaz ${esc(evt.title)}" style="max-width:100%;max-height:72vh;border-radius:14px;border:1px solid var(--border-strong);" /></div>`,
-      });
+      openEventPosterModal(evt, ctx);
     });
   });
 

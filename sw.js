@@ -1,4 +1,4 @@
-const CACHE_NAME = 'razao-de-viver-v22';
+const CACHE_NAME = 'razao-de-viver-v23';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const CORE_ASSETS = [
   './assets/img/membro-fernando.jpg',
   './assets/img/membro-luis.jpg',
   './assets/img/evento-femup-2026.jpg',
+  './assets/img/evento-rosas-de-guadalupe-2026.jpg',
 ];
 
 self.addEventListener('install', (event) => {
