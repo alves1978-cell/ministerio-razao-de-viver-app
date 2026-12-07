@@ -1,4 +1,4 @@
-const CACHE_NAME = 'razao-de-viver-v24';
+const CACHE_NAME = 'razao-de-viver-v25';
 const CORE_ASSETS = [
   './',
   './index.html',
